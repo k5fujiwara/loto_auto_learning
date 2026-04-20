@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ロト6 予測ツール</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+      body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", sans-serif; margin: 0; color: #0f172a; background: radial-gradient(1200px 600px at 20% -10%, #fde68a55, transparent), radial-gradient(800px 400px at 90% -10%, #93c5fd44, transparent), #0b1020; }
+      .container { max-width: 1100px; margin: 0 auto; padding: 32px 20px 48px; }
+      header { display: flex; align-items: center; justify-content: space-between; padding: 20px 0 8px; }
+      h1 { font-size: 28px; margin: 0; color: #fff; letter-spacing: 0.5px; }
+      .logo { display: inline-flex; align-items: center; gap: 10px; color: #fff; font-weight: 700; }
+      .logo-badge { width: 40px; height: 40px; border-radius: 50%; background: conic-gradient(from 210deg, #fbbf24, #eab308, #f59e0b, #fbbf24); display:flex; align-items:center; justify-content:center; color:#0b1020; box-shadow: 0 4px 20px #f59e0b44; }
+      .caption { color: #cbd5e1; margin: 8px 0 24px; }
+      .card { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 18px; margin-bottom: 16px; backdrop-filter: blur(6px); box-shadow: 0 6px 18px rgba(0,0,0,0.25); }
+      .row { display: flex; gap: 12px; flex-wrap: wrap; }
+      .row > * { flex: 1; min-width: 220px; }
+      label { display: block; font-weight: 600; margin-bottom: 6px; color: #e2e8f0; }
+      .btn { background: linear-gradient(135deg, #f59e0b, #eab308); color: #0b1020; border: 0; padding: 10px 16px; border-radius: 10px; cursor: pointer; font-weight: 800; letter-spacing: 0.3px; box-shadow: 0 8px 18px #f59e0b55; position: relative; overflow: hidden; }
+      .btn[disabled] { opacity: 0.7; cursor: default; }
+      .btn .spinner { width: 16px; height: 16px; border: 2.5px solid #0b1020; border-top-color: transparent; border-radius: 50%; display: inline-block; vertical-align: middle; margin-right: 8px; animation: spin 0.9s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .btn:hover { filter: brightness(1.05); }
+      .btn:active { transform: translateY(1px); }
+      .muted { color: #94a3b8; }
+      .nums { font-size: 22px; font-weight: 800; letter-spacing: 1px; color: #fff; }
+      .error { color: #fecaca; font-weight: 700; }
+      .success { color: #86efac; font-weight: 700; }
+      .pill { display:inline-block; padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,0.12); color:#fff; font-weight:700; font-size:13px; }
+      .algocard { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 14px; }
+      .nums-balls { display:flex; gap:10px; flex-wrap: wrap; margin-top: 6px; }
+      .ball { width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #fff8, transparent 60%), linear-gradient(180deg, #fde68a, #f59e0b); display:flex; align-items:center; justify-content:center; color:#111827; font-weight:900; box-shadow: 0 8px 16px #fbbf2433; }
+      .ball-b { background: radial-gradient(circle at 30% 30%, #fff8, transparent 60%), linear-gradient(180deg, #93c5fd, #2563eb); color:#0b1020; box-shadow: 0 8px 16px #2563eb44; }
+      /* Loading Overlay */
+      .overlay { position: fixed; inset: 0; background: rgba(11,16,32,0.82); backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; z-index: 9999; }
+      .loader { text-align: center; }
+      .loader-title { color: #fff; font-weight: 800; letter-spacing: 0.5px; }
+      .loader-sub { color: #cbd5e1; margin-top: 6px; }
+      .loader-balls { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
+      .load-ball { width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(180deg, #fde68a, #f59e0b); box-shadow: 0 6px 14px #f59e0b55; }
+      .load-ball.b { background: linear-gradient(180deg, #93c5fd, #2563eb); box-shadow: 0 6px 14px #2563eb55; }
+      @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-12px); } }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div class="logo"><span class="logo-badge">6</span><span>ロト6 予測ツール</span></div>
+        <span class="pill">次回予想</span>
+      </header>
+      <div class="caption">履歴から2つのモデルで次回の本数字6個とボーナス数字を推定します。</div>
+
+      {% if error %}
+        <div class="card error">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" class="card" onsubmit="startLoading()">
+        <div class="row">
+          <div>
+            <label>予測</label>
+            <div class="muted">固定データから次回の予想を実行します。</div>
+          </div>
+        </div>
+        <div style="margin-top: 12px; display:flex; gap:12px; align-items:center;">
+          <button id="runBtn" class="btn" type="submit"><span id="spin" class="spinner" style="display:none"></span><span id="btnText">予測を実行</span></button>
+          {% if results %}
+            <div class="muted">対象回: 第{{ results.next_time }}回（履歴 {{ results.total_draws }} 回）</div>
+          {% endif %}
+        </div>
+      </form>
+
+      {% if results %}
+      <div class="card">
+        <div class="success">履歴を読み込みました。総回数: {{ results.total_draws }} / 対象: 第{{ results.next_time }}回</div>
+        <h3 style="color:#fff;">予測結果 (比較)</h3>
+        <div class="row">
+          <div class="algocard">
+            <h4 style="color:#fde68a; margin: 0 0 6px;">{{ results.algo_a.label }}</h4>
+            <div class="nums">本数字 (6)</div>
+            <div class="nums-balls">
+              {% for n in results.algo_a.main_numbers %}
+                <div class="ball">{{ n }}</div>
+              {% endfor %}
+            </div>
+            <div class="nums" style="margin-top:8px;">ボーナス</div>
+            <div class="nums-balls">
+              <div class="ball ball-b">{{ results.algo_a.bonus_number }}</div>
+            </div>
+          </div>
+          <div class="algocard">
+            <h4 style="color:#93c5fd; margin: 0 0 6px;">{{ results.algo_b.label }}</h4>
+            <div class="nums">本数字 (6)</div>
+            <div class="nums-balls">
+              {% for n in results.algo_b.main_numbers %}
+                <div class="ball">{{ n }}</div>
+              {% endfor %}
+            </div>
+            <div class="nums" style="margin-top:8px;">ボーナス</div>
+            <div class="nums-balls">
+              <div class="ball ball-b">{{ results.algo_b.bonus_number }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+      <div id="overlay" class="overlay">
+        <div class="loader">
+          <div class="loader-title">予測を計算中...</div>
+          <div class="loader-sub">機械学習モデルを学習・推論しています</div>
+          <div class="loader-balls">
+            <div class="load-ball" style="animation: bounce .6s ease-in-out infinite alternate"></div>
+            <div class="load-ball" style="animation: bounce .6s .1s ease-in-out infinite alternate"></div>
+            <div class="load-ball" style="animation: bounce .6s .2s ease-in-out infinite alternate"></div>
+            <div class="load-ball b" style="animation: bounce .6s .3s ease-in-out infinite alternate"></div>
+          </div>
+        </div>
+      </div>
+
+      <script>
+        function startLoading(){
+          const btn = document.getElementById('runBtn');
+          const spin = document.getElementById('spin');
+          const txt = document.getElementById('btnText');
+          const ovl = document.getElementById('overlay');
+          if(btn){ btn.setAttribute('disabled', 'disabled'); }
+          if(spin){ spin.style.display = 'inline-block'; }
+          if(txt){ txt.textContent = '予測中...'; }
+          if(ovl){ ovl.style.display = 'flex'; }
+        }
+        // 念のため、ページ遷移やレンダ後はオーバーレイを消す
+        window.addEventListener('pageshow', () => {
+          const ovl = document.getElementById('overlay');
+          if(ovl){ ovl.style.display = 'none'; }
+        });
+      </script>
+    </div>
+  </body>
+  </html>
+
+
